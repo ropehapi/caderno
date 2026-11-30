@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IA no Risk Profiler</title>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --text: #1a1d23; --muted: #5d6573;
+  --border: #e1e4ea; --accent: #0b8a5f; --accent-soft: #e3f4ec; --warn: #b4540a; --warn-soft: #fdf0e3;
+  --danger: #b42318; --danger-soft: #fdecea; --info: #1d5fd1; --info-soft: #e8effc;
+  --code-bg: #12161c; --code-text: #e6e9ef; --code-muted: #8b93a1; --code-key: #7ee2b8; --code-str: #f5c98a;
+  --shadow: 0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e1116; --surface: #161b22; --surface-2: #1d232c; --text: #e6e9ef; --muted: #9aa3b2;
+    --border: #2a313c; --accent: #3fd39a; --accent-soft: #12301f; --warn: #f0a35e; --warn-soft: #33230f;
+    --danger: #f27a6e; --danger-soft: #3a1714; --info: #79a6f7; --info-soft: #14233f;
+    --code-bg: #0a0d11; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e1116; --surface: #161b22; --surface-2: #1d232c; --text: #e6e9ef; --muted: #9aa3b2;
+  --border: #2a313c; --accent: #3fd39a; --accent-soft: #12301f; --warn: #f0a35e; --warn-soft: #33230f;
+  --danger: #f27a6e; --danger-soft: #3a1714; --info: #79a6f7; --info-soft: #14233f;
+  --code-bg: #0a0d11; --shadow: none;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 72px; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+code, pre, kbd { font-family: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace; }
+code { font-size: .88em; background: var(--surface-2); border: 1px solid var(--border); padding: .08em .38em; border-radius: 5px; }
+a { color: var(--info); }
+
+/* top bar */
+.topbar {
+  position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px); border-bottom: 1px solid var(--border);
+}
+.topbar-inner { max-width: 1080px; margin: 0 auto; padding: 10px 16px; display: flex; gap: 14px; align-items: center; }
+.brand { font-weight: 700; white-space: nowrap; display: flex; gap: 8px; align-items: center; }
+.brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; flex: 1; }
+.nav::-webkit-scrollbar { display: none; }
+.nav a {
+  color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 10px; border-radius: 8px; white-space: nowrap;
+}
+.nav a:hover, .nav a.active { color: var(--text); background: var(--surface-2); }
+.btn {
+  border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 8px;
+  padding: 6px 10px; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.btn:hover { background: var(--surface-2); }
+
+main { max-width: 1080px; margin: 0 auto; padding: 0 16px 80px; }
+section { padding: 56px 0 8px; }
+.eyebrow { color: var(--accent); font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 6px; }
+h1 { font-size: clamp(30px, 5vw, 48px); line-height: 1.1; margin: 0 0 14px; letter-spacing: -.02em; }
+h2 { font-size: clamp(24px, 3.4vw, 32px); line-height: 1.2; margin: 0 0 12px; letter-spacing: -.01em; }
+h3 { font-size: 18px; margin: 0 0 8px; }
+p.lead { font-size: 19px; color: var(--muted); max-width: 720px; margin: 0 0 24px; }
+.muted { color: var(--muted); }
+
+/* hero */
+.hero { padding-top: 72px; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 4px 10px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+}
+.agenda { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.agenda .card { position: relative; }
+.agenda .num { font-size: 13px; font-weight: 700; color: var(--accent); }
+.agenda .min { position: absolute; top: 16px; right: 16px; font-size: 12px; color: var(--muted); }
+
+/* cards and grids */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+.grid { display: grid; gap: 12px; }
+.grid-5 { grid-template-columns: repeat(5, 1fr); }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+.grid-2 { grid-template-columns: repeat(2, 1fr); }
+.piece .icon {
+  width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 10px;
+  background: var(--accent-soft); color: var(--accent); font-weight: 800; font-size: 15px;
+}
+.piece .where { font-size: 12.5px; color: var(--muted); margin: 0 0 8px; word-break: break-word; }
+.piece p { margin: 0; font-size: 14.5px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; margin-top: 10px; }
+.tag.auto { background: var(--accent-soft); color: var(--accent); }
+.tag.call { background: var(--info-soft); color: var(--info); }
+
+.quote {
+  border-left: 4px solid var(--accent); background: var(--surface); padding: 14px 18px; border-radius: 0 12px 12px 0;
+  font-size: 18px; margin: 0 0 24px; box-shadow: var(--shadow);
+}
+.split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--surface-2); }
+tr:last-child td { border-bottom: 0; }
+
+/* code */
+pre {
+  position: relative; margin: 0; background: var(--code-bg); color: var(--code-text); border-radius: 12px;
+  padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.55;
+}
+pre .c { color: var(--code-muted); }
+pre .k { color: var(--code-key); }
+pre .s { color: var(--code-str); }
+.prompt { position: relative; }
+.prompt .label {
+  font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px;
+}
+.copy {
+  position: absolute; top: 8px; right: 8px; border: 1px solid #ffffff22; background: #ffffff12; color: var(--code-text);
+  font: 12px system-ui, sans-serif; padding: 4px 8px; border-radius: 6px; cursor: pointer;
+}
+.copy:hover { background: #ffffff22; }
+
+/* hooks */
+.hook { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+.hook .when {
+  font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; margin-top: 2px;
+}
+.when.pre { background: var(--danger-soft); color: var(--danger); }
+.when.post { background: var(--info-soft); color: var(--info); }
+.when.start { background: var(--accent-soft); color: var(--accent); }
+.hook h3 { font-size: 15px; margin: 0 0 2px; }
+.hook h3 code { background: none; border: 0; padding: 0; font-size: 15px; }
+.hook p { margin: 0; font-size: 14px; color: var(--muted); }
+.hook .eff { font-weight: 700; color: var(--text); }
+
+/* pipeline */
+.pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; }
+.stage { padding: 18px; border: 1px solid var(--border); background: var(--surface); position: relative; }
+.stage:first-child { border-radius: 14px 0 0 14px; }
+.stage:last-child { border-radius: 0 14px 14px 0; }
+.stage + .stage { border-left: 0; }
+.stage h3 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.stage ul { margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.stage li { padding: 4px 0; }
+.stage li code { font-size: 13px; }
+.rule-of-thumb {
+  margin-top: 16px; padding: 14px 18px; border-radius: 12px; background: var(--accent-soft); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* problem */
+.problem { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); border-radius: 14px; padding: 20px; margin-bottom: 20px; }
+.problem h3 { color: var(--warn); }
+.problem p { margin: 6px 0 0; }
+
+/* steps */
+.steps { counter-reset: step; display: grid; gap: 16px; }
+.step { display: grid; grid-template-columns: 52px 1fr; gap: 16px; }
+.step .n {
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+  background: var(--surface); border: 2px solid var(--accent); color: var(--accent); font-size: 17px;
+}
+.step .body { min-width: 0; }
+.step .body h3 { font-size: 19px; margin: 8px 0 4px; }
+.step .tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.step .tools span {
+  font-size: 12px; font-family: ui-monospace, Menlo, monospace; padding: 2px 8px; border-radius: 6px;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+}
+.expect { margin-top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+.expect .label { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+.expect ul { margin: 0; padding-left: 20px; }
+.expect li { margin: 3px 0; }
+.blocked {
+  margin-top: 12px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; padding: 12px 14px; border-radius: 10px;
+  background: var(--danger-soft); color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+}
+.hooknote {
+  margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--info-soft);
+  border: 1px solid color-mix(in srgb, var(--info) 25%, transparent); font-size: 14.5px;
+}
+.hooknote b { color: var(--info); }
+
+/* principles */
+.principle .k { font-size: 28px; font-weight: 800; color: var(--accent); line-height: 1; margin-bottom: 8px; }
+.principle h3 { font-size: 16px; }
+.principle p { margin: 0; font-size: 14.5px; color: var(--muted); }
+.limits li { margin: 8px 0; }
+.next { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.next .card { border-top: 4px solid var(--accent); }
+.next .big { font-size: 15px; font-weight: 700; margin: 0 0 4px; }
+
+.end { text-align: center; padding: 72px 0 24px; }
+.end h2 { font-size: clamp(32px, 5vw, 44px); }
+
+
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 20px; }
+.flow .f { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; position: relative; box-shadow: var(--shadow); }
+.flow .f:not(:last-child)::after { content: "→"; position: absolute; right: -14px; top: 50%; transform: translateY(-50%); color: var(--accent); font-weight: 800; z-index: 1; }
+.flow .who { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.flow .what { font-size: 14px; margin-top: 4px; }
+@media (max-width: 900px) { .flow { grid-template-columns: 1fr; } .flow .f:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -16px; transform: none; } }
+.progress { font-variant-numeric: tabular-nums; margin-right: 8px; color: var(--text); font-weight: 600; }
+/* presentation mode */
+body.present section { min-height: calc(100vh - 60px); display: flex; flex-direction: column; justify-content: center; }
+body.present #passos { display: block; }
+body.present .step { min-height: 70vh; align-content: start; padding-top: 24px; }
+.hint { position: fixed; bottom: 14px; right: 16px; font-size: 12px; color: var(--muted); background: var(--surface); border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; display: none; }
+body.present .hint { display: block; }
+kbd { font-size: 11px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--surface-2); }
+
+@media (max-width: 900px) {
+  .grid-5 { grid-template-columns: repeat(2, 1fr); }
+  .grid-3, .next, .agenda { grid-template-columns: repeat(2, 1fr); }
+  .pipeline { grid-template-columns: 1fr 1fr; }
+  .stage, .stage:first-child, .stage:last-child { border-radius: 0; border: 1px solid var(--border); }
+  .split { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .grid-5, .grid-3, .grid-2, .next, .agenda, .pipeline { grid-template-columns: 1fr; }
+  .step { grid-template-columns: 1fr; gap: 8px; }
+  .brand span.t { display: none; }
+  section { padding-top: 40px; }
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="dot"></span><span class="t">IA no RP</span></div>
+    <nav class="nav" id="nav">
+      <a href="#inicio">Início</a>
+      <a href="#pecas">As peças</a>
+      <a href="#rules">Rules</a>
+      <a href="#hooks">Hooks</a>
+      <a href="#skills">Skills</a>
+      <a href="#problema">Ao vivo</a>
+      <a href="#passos">Passo a passo</a>
+      <a href="#diaadia">No dia a dia</a>
+      <a href="#ganhos">Ganhos</a>
+      <a href="#proximos">Próximos passos</a>
+    </nav>
+    <button class="btn" id="present" title="Modo apresentação (P)">▶ Apresentar</button>
+    <button class="btn" id="theme" title="Alternar tema">◐</button>
+  </div>
+</header>
+
+<main>
+
+<section id="inicio" class="hero">
+  <p class="eyebrow">Papo sobre IA · Squad KYC · 27/11</p>
+  <h1>IA no Risk Profiler:<br>como o Claude trabalha com a gente</h1>
+  <p class="lead">O Claude chega no RP <b>já sabendo como o time trabalha</b>. Hoje: o que tem em <code>.claude/</code> e uma mudança real feita ao vivo, do problema ao PR.</p>
+  <div class="hero-meta">
+    <span class="pill">📘 Guia completo: <code>docs/guia-estrutura-ia.md</code></span>
+    <span class="pill">✅ Já na <code>main</code></span>
+  </div>
+  <div class="agenda">
+    <div class="card"><div class="num">01</div><span class="min">10 min</span><h3>O que tem em <code>.claude/</code></h3><p class="muted">CLAUDE.md, rules, hooks, agente e skills</p></div>
+    <div class="card"><div class="num">02</div><span class="min">30 min</span><h3>Ao vivo</h3><p class="muted">Adicionar uma coluna nova, do problema ao PR</p></div>
+    <div class="card"><div class="num">03</div><span class="min">5 min</span><h3>Ganhos e próximos passos</h3><p class="muted">O que a demo mostrou e por onde começar amanhã</p></div>
+    <div class="card"><div class="num">04</div><span class="min">15 min</span><h3>Conversa</h3><p class="muted">Dúvidas e próximas skills</p></div>
+  </div>
+</section>
+
+<section id="pecas">
+  <p class="eyebrow">1 · A ideia</p>
+  <h2>Cinco peças, do mais passivo ao mais ativo</h2>
+  <p class="lead">A rule diz <b>o que</b> é certo. A skill diz <b>em que ordem</b> fazer.</p>
+  <div class="grid grid-5">
+    <div class="card piece"><div class="icon">C</div><h3>CLAUDE.md</h3><p class="where">raiz do repo</p><p>Mapa do repo, comandos, regras de git/PR, segurança e "antes de dizer pronto".</p><span class="tag auto">carrega sempre</span></div>
+    <div class="card piece"><div class="icon">R</div><h3>Rules</h3><p class="where">.claude/rules/</p><p>Convenções por área, carregadas quando o Claude lê ou edita um arquivo daquela pasta.</p><span class="tag auto">automático</span></div>
+    <div class="card piece"><div class="icon">H</div><h3>Hooks</h3><p class="where">.claude/hooks/</p><p>Scripts que rodam antes ou depois de cada ação: bloqueiam, perguntam ou lembram.</p><span class="tag auto">automático</span></div>
+    <div class="card piece"><div class="icon">A</div><h3>Agente</h3><p class="where">.claude/agents/elixir-reviewer.md</p><p>Revisor somente leitura do diff contra rules e contratos.</p><span class="tag call">"revisa isso"</span></div>
+    <div class="card piece"><div class="icon">S</div><h3>Skills</h3><p class="where">.claude/skills/*/SKILL.md</p><p>17 roteiros passo a passo, que pedem aprovação antes de gravar.</p><span class="tag call">/nome</span></div>
+  </div>
+
+  <h3 style="margin-top:28px">Como elas trabalham juntas</h3>
+  <div class="flow">
+    <div class="f"><div class="who">Você</div><div class="what">Prompt curto: <code>implemente o card RPKA-1234</code></div></div>
+    <div class="f"><div class="who">Contexto</div><div class="what"><b>CLAUDE.md</b> e <b>rules</b> dizem como o RP funciona</div></div>
+    <div class="f"><div class="who">Roteiro</div><div class="what">A <b>skill</b> dá a ordem e pede ok antes de gravar</div></div>
+    <div class="f"><div class="who">Rede</div><div class="what">Os <b>hooks</b> formatam, lembram do doc e barram o erro básico</div></div>
+    <div class="f"><div class="who">Resultado</div><div class="what">PR com teste, doc e review do Vela</div></div>
+  </div>
+</section>
+
+<section id="rules">
+  <p class="eyebrow">1.1 · Rules</p>
+  <h2>Carregam sozinhas, pela pasta do arquivo</h2>
+  <div class="split">
+    <div>
+      <p class="muted" style="margin-top:0">Cada rule declara em que pastas vale. Exemplo: <code>.claude/rules/migrations.md</code></p>
+<pre><span class="c">---</span>
+<span class="k">paths:</span>
+  - <span class="s">"priv/repo/migrations/**"</span>
+<span class="c">---</span>
+- Adicionar coluna nula é seguro.
+- Remover, renomear ou null: false:
+  duas etapas.
+- Credo MigrationTimeoutSources sinaliza
+  execute, rename, modify, default:
+  e create index.</pre>
+      <p class="muted">Quando <b>o Claude</b> lê ou edita um arquivo em <code>priv/repo/migrations/</code> (por exemplo, ao gerar a migration no passo 2), a rule entra no contexto dele sozinha. Abrir o arquivo no VS Code não conta: o gatilho é a ferramenta do Claude tocar no arquivo. Ninguém precisa lembrar de pedir.</p>
+    </div>
+    <div class="card">
+      <h3>8 rules, uma por área</h3>
+      <p class="muted" style="margin:0">Elixir (<code>lib/</code>), testes, migrations, análise de perfil, Kafka, adapters, release tasks e o schema do Admin.</p>
+      <p class="muted" style="margin:10px 0 0">Lista completa: <code>.claude/rules/</code> e o guia.</p>
+    </div>
+  </div>
+</section>
+
+<section id="hooks">
+  <p class="eyebrow">1.2 · Hooks</p>
+  <h2>A rede de segurança</h2>
+  <p class="lead">Configurados em <code>.claude/settings.json</code> (chave <code>hooks</code>). São scripts Python e shell, <b>com teste</b>.</p>
+  <div class="grid grid-2">
+    <div class="card hook"><span class="when start">ao abrir</span><div><h3><code>session_start.py</code></h3><p>Mostra branch e card. Avisa se está na <code>main</code>, sem card no nome, sem <code>deps/</code> ou sem Postgres.</p></div></div>
+    <div class="card hook"><span class="when pre">antes</span><div><h3><code>git_guard.py</code></h3><p><span class="eff">Bloqueia</span> push na <code>main</code>, <code>git add .</code>/<code>-A</code>, force push e <code>gh pr merge</code>.</p></div></div>
+    <div class="card hook"><span class="when post">depois</span><div><h3><code>format_on_edit.sh</code></h3><p>Roda <code>mix format</code> no <code>.ex</code>/<code>.exs</code> editado.</p></div></div>
+    <div class="card hook"><span class="when post">depois</span><div><h3><code>docs_reminder.py</code></h3><p>Lista os docs que citam o arquivo editado em <code>lib/</code> ou <code>config/</code>, para atualizar no mesmo PR.</p></div></div>
+      </div>
+  <div class="rule-of-thumb" style="margin-top:16px">
+    <b>Permissões</b> (<code>settings.json</code>): teste, format, credo e git de leitura rodam direto. Apagar banco, <code>git reset --hard</code>, criar card no Jira e escrever no Vela <b>sempre perguntam</b>. Há ainda <code>config_guard.py</code> (pergunta antes de mexer em config de qualidade) e <code>compact_reminder.py</code>.
+  </div>
+</section>
+
+<section id="skills">
+  <p class="eyebrow">1.3 · Skills</p>
+  <h2>O caminho feliz</h2>
+  <div class="pipeline">
+    <div class="stage"><h3>1 · Começar</h3><ul><li><code>/setup-ia</code> <span class="muted">(1ª vez)</span></li><li><code>/jira-task</code> <span class="muted">(sem card)</span></li></ul></div>
+    <div class="stage"><h3>2 · Construir</h3><ul><li><code>/new-check</code></li><li><code>/new-migration</code></li><li><code>/write-tests</code> <span class="muted">(sempre)</span></li></ul></div>
+    <div class="stage"><h3>3 · Verificar</h3><ul><li><code>/simplify</code></li><li><code>/gate</code> <span class="muted">(toda hora)</span></li><li><code>/qa-cenarios</code></li><li><code>/check-rules-preview</code></li></ul></div>
+    <div class="stage"><h3>4 · Entregar</h3><ul><li><code>/changelog</code></li><li><code>/pr-from-jira</code> <span class="muted">(+ vela:review)</span></li><li>resolver apontamentos do Vela</li><li><code>/pr-description</code> <span class="muted">(+ Vela de novo)</span></li></ul></div>
+  </div>
+  <div class="rule-of-thumb"><b>Regra de bolso:</b> <code>/simplify</code> e <code>/gate</code> antes de subir, <code>/pr-from-jira</code> para abrir com o Vela, e "resolva os apontamentos do vela" até zerar as threads.</div>
+</section>
+
+<section id="problema">
+  <p class="eyebrow">2 · Ao vivo</p>
+  <h2>O problema</h2>
+  <div class="problem">
+    <h3>Decisão forçada One Stone não expira</h3>
+    <p>Uma entrada inserida para destravar um caso fica valendo para sempre, até alguém lembrar de desabilitar.</p>
+    <p><b>Pedido:</b> permitir um prazo opcional (<code>expires_at</code>). Depois do prazo, a entrada deixa de ser aplicada.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>O quê</th><th>Onde</th></tr></thead>
+      <tbody>
+        <tr><td>Tabela</td><td><code>one_stone_decision_forcing_list</code></td></tr>
+        <tr><td>Migration nova</td><td><code>priv/repo/migrations/&lt;timestamp&gt;_add_expires_at_to_one_stone_decision_forcing_list.exs</code></td></tr>
+        <tr><td>Schema</td><td><code>lib/risk_profiler/profile_analysis/models/one_stone_decision_forcing.ex</code></td></tr>
+        <tr><td>Consulta</td><td><code>.../repositories/one_stone_decision_forcing_repository.ex</code>: escopos <code>final_decisions/1</code> e <code>check_forcings/1</code></td></tr>
+        <tr><td>Doc</td><td><code>docs/fluxos/decisao-forcada-one-stone.md</code></td></tr>
+        <tr><td class="muted">Fora deste PR</td><td class="muted">aceitar <code>expires_at</code> nas release tasks de inserção (outro card)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="passos">
+  <p class="eyebrow">2.1 · Passo a passo</p>
+  <h2>Do problema ao PR revisado pelo Vela</h2>
+  <p class="lead">Repare em duas coisas: os prompts são <b>curtos</b> (quem conhece o caminho é a skill, não o prompt) e, antes de alterar algo, o Claude <b>mostra o plano e pergunta</b>. Eu só respondo "sim" ou "pode".</p>
+  <div class="steps">
+
+    <div class="step"><div class="n">1</div><div class="body">
+      <h3>Contar o problema, partindo da main</h3>
+      <div class="tools"><span>session_start.py</span><span>CLAUDE.md</span><span>rules/elixir.md</span></div>
+      <div class="hooknote"><b>Ao abrir a sessão na <code>main</code>:</b> <code>You are on `main`: nothing goes straight to it. Branch with `/start-task &lt;card&gt;` before editing.</code></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>forcing list one stone não expira, quero um expires_at opcional. onde mexe?</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li>Lembra que estou na <code>main</code> e que todo trabalho tem card: sugere <code>/jira-task</code> e a branch <code>feat/RPKA-xxxx-...</code> antes de editar.</li>
+        <li>Acha o schema, os dois escopos do repository e o doc do fluxo, <b>sem eu apontar</b>.</li>
+        <li>Quando ele lê os arquivos de <code>lib/</code>, a rule <code>elixir.md</code> entra sozinha no contexto.</li>
+      </ul></div>
+      <div class="hooknote"><b>Na demo:</b> no <code>/jira-task</code>, recuso a criação do card (é fictício) e peço <code>crie a branch feat/RPKA-0000-forcing-expires-at</code>.</div>
+      <div class="hooknote"><b>No dia a dia:</b> com card, o prompt é só <code>implemente o card RPKA-1234</code>.</div>
+    </div></div>
+
+    <div class="step"><div class="n">2</div><div class="body">
+      <h3>Migration</h3>
+      <div class="tools"><span>/new-migration</span><span>rules/migrations.md</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>/new-migration expires_at nulo na one_stone_decision_forcing_list</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li>Classifica como <b>segura</b>: coluna nula, o código antigo continua funcionando.</li>
+        <li>Sem <code>default:</code> e sem índice: não cai no <code>MigrationTimeoutSources</code>.</li>
+        <li>Campo no schema e no <code>@castable_fields</code>; <code>migrate → rollback → migrate</code>.</li>
+      </ul></div>
+    </div></div>
+
+    <div class="step"><div class="n">3</div><div class="body">
+      <h3>Teste, implementação e simplificação num prompt só</h3>
+      <div class="tools"><span>/write-tests</span><span>/simplify</span><span>rules/tests.md</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>rode o /write-tests, implemente e depois rode o /simplify</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li><code>/write-tests</code> mostra o <b>plano de cenários</b> (expirado, futuro e nulo; decisão final e por check) e espera o "sim".</li>
+        <li>O teste roda <b>vermelho</b> antes da implementação. É a rule <code>tests.md</code>: "falha sem a mudança".</li>
+        <li>A implementação fica nos dois escopos do repository, num lugar só.</li>
+        <li><code>/simplify</code> revisa o diff e aplica o que tiver de reuso, duplicação ou código sobrando.</li>
+      </ul></div>
+      <div class="hooknote"><b>Hooks disparando:</b> <code>format_on_edit.sh</code> formata cada arquivo editado; <code>docs_reminder.py</code> avisa que <code>docs/fluxos/decisao-forcada-one-stone.md</code> cita o model e precisa ir no mesmo PR.</div>
+    </div></div>
+
+    <div class="step"><div class="n">4</div><div class="body">
+      <h3>Doc e gate</h3>
+      <div class="tools"><span>docs_reminder.py</span><span>/gate</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>atualize o doc que o hook apontou e rode o /gate</pre></div>
+      <div class="expect"><div class="label">Esperado</div>Doc com a coluna nova e "Verificado em" atualizado. O gate roda format, <code>credo --strict</code> e testes afetados e mostra <b>só o que falhou</b>.</div>
+    </div></div>
+
+    <div class="step"><div class="n">5</div><div class="body">
+      <h3>Abrir o PR (já pede o review do Vela)</h3>
+      <div class="tools"><span>/pr-from-jira</span><span>label vela:review</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>/pr-from-jira https://allstone.atlassian.net/browse/RPKA-1234</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li>Mostra o commit e pergunta antes; faz push, abre o PR com o contexto do card e liga ao Jira.</li>
+        <li>O commit sai com caminhos explícitos: se tentasse <code>git add -A</code>, o <code>git_guard.py</code> bloquearia.</li>
+        <li>Aplica a label <code>vela:review</code>, que <b>dispara o review do Vela</b>, e confere com <code>gh pr view</code>.</li>
+      </ul></div>
+      <div class="hooknote"><b>Na demo:</b> só mostrar. O card é fictício e a branch não sobe.</div>
+    </div></div>
+
+    <div class="step"><div class="n">6</div><div class="body">
+      <h3>Resolver os apontamentos do Vela</h3>
+      <div class="tools"><span>gh</span><span>threads do PR</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>resolva os apontamentos do vela e dê resolved nas threads</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li>Lê os comentários do Vela (e do Copilot, se houver) e separa o que corrigir do que responder.</li>
+        <li>Corrige, roda os testes afetados, mostra o diff e responde e resolve cada thread.</li>
+        <li>Chegou apontamento novo depois? <code>ainda tem apontamento do vela</code> e ele repete o ciclo.</li>
+      </ul></div>
+    </div></div>
+
+    <div class="step"><div class="n">7</div><div class="body">
+      <h3>Atualizou com a main? Descrição nova e Vela de novo</h3>
+      <div class="tools"><span>/pr-description</span><span>label vela:review</span></div>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>atualize com a main, rode o /pr-description e peça review do vela de novo</pre></div>
+      <div class="expect"><div class="label">Esperado</div><ul>
+        <li>Resolve conflitos se houver e reescreve o corpo do PR: o porquê, o que olhar e como testar.</li>
+        <li><b>Peça o Vela explicitamente:</b> o <code>/pr-description</code> só reescreve o texto, quem aplica a label é o <code>/pr-from-jira</code>.</li>
+      </ul></div>
+    </div></div>
+
+    <div class="step"><div class="n">8</div><div class="body">
+      <h3>Pronto?</h3>
+      <div class="prompt"><p class="label">Prompt</p>
+<pre>pronto pra mergear? safe?</pre></div>
+      <div class="expect"><div class="label">Esperado</div>Confere CI, threads abertas, changelog e versão (<code>/changelog</code>) e diz o que não verificou. <b>O merge é humano</b>: o <code>git_guard</code> bloqueia <code>gh pr merge</code>.</div>
+    </div></div>
+
+  </div>
+</section>
+
+<section id="diaadia">
+  <p class="eyebrow">2.2 · No dia a dia</p>
+  <h2>Além da demo: outros prompts que eu uso</h2>
+  
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Momento</th><th>O que eu digito</th></tr></thead>
+      <tbody>
+        <tr><td>Sem card</td><td><code>/jira-task &lt;uma linha do problema&gt;</code></td></tr>
+        <tr><td>Começar</td><td><code>implemente o card RPKA-1234</code></td></tr>
+        <tr><td>Mudou regra</td><td><code>/check-rules-preview &lt;PR&gt;</code> e, depois do merge, <code>/check-rules-publish &lt;PR&gt;</code></td></tr>
+        <tr><td>Mudou check ou mock</td><td><code>/qa-cenarios</code></td></tr>
+        <tr><td>Desconfiou da resposta</td><td><code>qual linha de código faz isso?</code> · <code>de onde veio essa afirmação?</code></td></tr>
+        <tr><td>Tarefa difícil</td><td><code>/model opus</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="ganhos">
+  <p class="eyebrow">3 · O que a demo mostrou</p>
+  <h2>Seis princípios</h2>
+  <div class="grid grid-3">
+    <div class="card principle"><div class="k">01</div><h3>Sem dado pessoal</h3><p>Nada de CPF, CNPJ ou nome em prompt: a telemetria da org registra.</p></div>
+    <div class="card principle"><div class="k">02</div><h3>Plano antes de gravar</h3><p>A migration foi classificada e o teste planejado antes de existir código.</p></div>
+    <div class="card principle"><div class="k">03</div><h3>Teste prova o problema</h3><p>Vermelho antes da correção, verde depois.</p></div>
+    <div class="card principle"><div class="k">04</div><h3>Doc no mesmo PR</h3><p>O hook apontou. Ninguém precisou lembrar.</p></div>
+    <div class="card principle"><div class="k">05</div><h3>Não commita sozinho</h3><p>Commit e push só quando a pessoa pede. O merge é sempre humano.</p></div>
+    <div class="card principle"><div class="k">06</div><h3>Não inventa</h3><p>Sem ferramenta, para e diz o que falta. No fim, diz o que não verificou.</p></div>
+  </div>
+</section>
+
+<section id="proximos">
+  <p class="eyebrow">3.1 · Próximos passos</p>
+  <h2>Para começar amanhã</h2>
+  <div class="next">
+    <div class="card"><p class="big">1 · <code>/setup-ia</code></p><p class="muted" style="margin:0">Uma vez por máquina: conecta Jira, <code>gh</code> e Vela, sem isso as skills de card e PR não funcionam.</p></div>
+    <div class="card"><p class="big">2 · <code>/write-tests</code> + <code>/simplify</code></p><p class="muted" style="margin:0">No próximo card. É o ganho mais barato.</p></div>
+    <div class="card"><p class="big">3 · Proponha por PR</p><p class="muted" style="margin:0">Rule ou skill nova, com o guia atualizado junto.</p></div>
+    <div class="card"><p class="big">4 · Tem o plugin do rmp-ai?</p><p class="muted" style="margin:0">Prefira as skills do repo (<code>/pr-from-jira</code>, <code>/pr-description</code>): elas conhecem as regras do RP.</p></div>
+  </div>
+
+  <div class="end">
+    <h2>Dúvidas?</h2>
+    <p class="muted">Guia: <code>docs/guia-estrutura-ia.md</code></p>
+  </div>
+</section>
+
+</main>
+
+<div class="hint"><span class="progress" id="progress"></span><kbd>←</kbd> <kbd>→</kbd> navegar · <kbd>P</kbd> sair</div>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var themeBtn = document.getElementById('theme');
+  function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  var saved = store('rp-theme');
+  if (saved) root.setAttribute('data-theme', saved);
+  themeBtn.addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme') ||
+      (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    store('rp-theme', next);
+  });
+
+  // copy buttons on prompts
+  document.querySelectorAll('.prompt pre').forEach(function (pre) {
+    var b = document.createElement('button');
+    b.className = 'copy'; b.textContent = 'copiar';
+    b.addEventListener('click', function () {
+      var text = pre.innerText.replace(/copiar$|copiado$/, '').trim();
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () {
+        b.textContent = 'copiado'; setTimeout(function () { b.textContent = 'copiar'; }, 1400);
+      }).catch(function () { b.textContent = 'falhou'; });
+    });
+    pre.appendChild(b);
+  });
+
+  // active nav
+  var sections = Array.prototype.slice.call(document.querySelectorAll('main section'));
+  var slides = Array.prototype.slice.call(document.querySelectorAll('main section, .step'));
+  var links = document.querySelectorAll('.nav a');
+  var obs = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (!e.isIntersecting) return;
+      links.forEach(function (a) { a.classList.toggle('active', a.getAttribute('href') === '#' + e.target.id); });
+    });
+  }, { rootMargin: '-40% 0px -55% 0px' });
+  sections.forEach(function (s) { obs.observe(s); });
+
+  // presentation mode
+  var presentBtn = document.getElementById('present');
+  function togglePresent() {
+    document.body.classList.toggle('present');
+    presentBtn.textContent = document.body.classList.contains('present') ? '■ Sair' : '▶ Apresentar';
+  }
+  presentBtn.addEventListener('click', togglePresent);
+  function top(el) { return el.getBoundingClientRect().top + window.scrollY; }
+  function currentIndex() {
+    var y = window.scrollY + 120, idx = 0;
+    slides.forEach(function (el, i) { if (top(el) <= y) idx = i; });
+    return idx;
+  }
+  function go(i) {
+    var el = slides[Math.max(0, Math.min(i, slides.length - 1))];
+    window.scrollTo({ top: top(el) - 72, behavior: 'smooth' });
+  }
+  function updateProgress() {
+    var el = document.getElementById('progress');
+    if (el) el.textContent = (currentIndex() + 1) + '/' + slides.length;
+  }
+  window.addEventListener('scroll', updateProgress, { passive: true });
+  updateProgress();
+  document.addEventListener('keydown', function (e) {
+    if (e.target.closest && e.target.closest('input, textarea')) return;
+    if (e.key === 'p' || e.key === 'P') { togglePresent(); return; }
+    if (!document.body.classList.contains('present')) return;
+    var i = currentIndex();
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); go(i + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(i - 1); }
+  });
+})();
+</script>
+</body>
+</html>
